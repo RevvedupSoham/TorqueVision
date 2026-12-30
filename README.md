@@ -3,9 +3,22 @@
 
 How much does a badge matter when identifying a car? TorqueVision runs the same vehicle classifier on an original photo and a copy with regions you select covered. Compare the three highest-scoring labels and the change in the original winner's score.
 
+![AI-generated orange sports coupe used for the live demo](static/r8.webp)
+
+## A one-minute walkthrough
+
+1. **Identify** a single vehicle from a photo. Crop out a distracting background or a second car. The three alternatives are live model scores.
+2. Select **Show evidence map**. The app replaces one tile at a time with the processor mean colour in a 6 × 6 grid, holding the target label fixed. Orange shows a decrease relative to the unmodified photo. The brightest tile is the largest decrease within this photo. The map cannot determine which semantic feature caused the change.
+3. Open **Badge lab**, cover a region and compare both rankings. An unchanged prediction can still be wrong.
+4. **Save to Garage** to keep a snapshot of the current report in browser storage or export it as JSON. Raw photos stay out of reports. The server processes images locally in memory. Clearing site data removes saved reports.
+
+The included image is an AI-generated interpretation of an Audi R8. In a CPU test the baseline picked a McLaren MP4-12C first and an Audi R8 second. This is a useful example of ambiguity, excluded from evaluation. The weak-match hint uses a 50% display threshold, not a validated rejection rule.
+
 ## Run locally on Windows
 
-Use Python 3.11 or 3.12. From the project folder in PowerShell, run
+With Python 3.11 or 3.12 and the Python launcher installed, double-click **Start-TorqueVision.cmd** in the extracted folder. Leave the terminal open. If the launcher is unavailable, use the manual commands below.
+
+From the project folder in PowerShell, run
 
 ```powershell
 py -m venv .venv
@@ -17,15 +30,15 @@ Open http://127.0.0.1:8000 once startup completes. The first run downloads about
 
 ## Try a badge test
 
-1. Check the supported labels at the bottom of the page. Pick a well-lit photo with one vehicle filling most of the frame.
-2. Drag rectangles over visible badges and model lettering. Use Undo mask to refine the selection.
+1. Check the supported labels in Catalogue. Pick a well-lit photo with one vehicle filling most of the frame.
+2. Open Badge lab. Drag rectangles over visible badges and model lettering. Use Undo mask to refine the selection.
 3. Compare both views. A score change measures sensitivity to the covered region, which may also contain body details. The local server processes photos in memory.
 
 ## Baseline and limitations
 
 This prototype uses [kanaksar/carcheck-vit-stanford-cars](https://huggingface.co/kanaksar/carcheck-vit-stanford-cars) with a pinned revision, PyTorch, Transformers and FastAPI. The model repository lists Apache 2.0. No weights or dataset images are distributed here.
 
-The pretrained Vision Transformer always chooses among 196 Stanford Cars labels. It can confidently mislabel newer vehicles, unsupported Indian models, unusual crops and even non-car photos. Scores are softmax outputs. They do not establish the probability of a correct identification. No custom training or logo-independent accuracy claim yet.
+The pretrained Vision Transformer always chooses among 196 Stanford Cars labels. It can confidently mislabel newer vehicles, unsupported Indian models, unusual crops and even non-car photos. Scores are softmax outputs. They do not establish the probability of a correct identification. No custom checkpoint is shipped. Badge-independent accuracy is unmeasured.
 
 ## Next experiment
 
@@ -45,3 +58,36 @@ car.jpg,AM General Hummer SUV 2000,"40,22,48,27","60,22,68,27"
 ```
 
 Coordinates are left, top, right, bottom in pixels after applying image orientation. Paths are relative to the CSV. Pick one visible badge per photo and a same-size non-overlapping control on the vehicle away from text or other badges. Record the exact supported label. Use the same test set across models and keep it out of training. This measures sensitivity to a single selected region. Other logos can remain visible. A positive gap means hiding the badge hurt more than hiding the control, averaged across this sample. A small gap alone can also occur when both predictions are wrong.
+
+## Train a badge-aware classifier
+
+This experiment keeps the pretrained feature extractor and updates the classification head. Optionally unfreeze the last transformer block with `--last-block`. Start with a small batch on limited VRAM. Train only with images you have permission to use.
+
+Create `data/train.csv` with one row per photo. Example rows show the schema only. Replace them with verified data and annotate the visible badge in each photo. Use distinct physical vehicles across train, val and the separate benchmark set. The script rejects identical training files and train/val vehicle ID overlap. You must check near-duplicates and test-set overlap independently.
+
+```csv
+image,label,badge,vehicle_id,split
+photos/front.jpg,Audi R8 Coupe 2012,"141,98,164,112",r8-001,train
+photos/rear.jpg,Audi R8 Coupe 2012,"91,56,124,72",r8-002,val
+```
+
+Run from the project folder in PowerShell. Each training destination must be new. The two runs start from the same baseline. The clean control uses ordinary cross-entropy. Paired training averages classification losses for the original and masked views and adds 0.25 times the KL divergence from detached original probabilities to masked probabilities. The consistency term can propagate mistakes. Track accuracy as well as changes of winner.
+
+```powershell
+$python = ".\.venv\Scripts\python.exe"
+Remove-Item Env:TV_MODEL -ErrorAction SilentlyContinue
+& $python train.py data/train.csv results/clean --mode clean
+& $python train.py data/train.csv results/paired --mode paired
+& $python benchmark.py data/test.csv
+$env:TV_MODEL = "results/clean"
+& $python benchmark.py data/test.csv
+$env:TV_MODEL = "results/paired"
+& $python benchmark.py data/test.csv
+& $python app.py --open
+```
+
+Each run saves validation metrics in run.json and the checkpoint with the highest mean of original and masked validation accuracy among trained epochs. Use the untouched test set only after fixing the experiment. Check whether masked top-1 accuracy improves without sacrificing original accuracy. Report per-class sample counts and failures. The supplied scripts have been exercised with tiny inputs for functionality only. No performance gains are established.
+
+## Development checks
+
+Within the project environment run `python -m unittest test_pipeline` to check image handling, masking, score normalisation and split validation. The tests load the same model as the server. Run the app only on localhost.
