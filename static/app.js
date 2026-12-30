@@ -38,7 +38,7 @@ function paint(extra){
   }
 }
 function reset(){
-  seq++;busy=false;start=null;report=evidence=null
+  seq++;lock(false);start=null;report=evidence=null
   $('stage').classList.toggle('loaded',!!photo)
   $('stage').classList.toggle('lab',lab||cropping)
   $('tools').hidden=!lab||!photo
@@ -94,7 +94,8 @@ for(const type of ['dragover','drop','dragleave']){
   })
 }
 async function load(file,isDemo=false,isCrop=false){
-  if(!file||busy)return
+  if(busy){note('Please wait for the current analysis to finish.');return}
+  if(!file){note('Could not load this image. Try a smaller photo.');return}
   if(!['image/webp','image/jpeg','image/png'].includes(file.type)||file.size>12000000){
     note('Use a JPEG, PNG or WebP up to 12 MB.');return
   }
@@ -120,7 +121,8 @@ function rectangle(e){
   return [Math.min(x,u),Math.min(y,v),Math.max(x,u),Math.max(y,v)]
 }
 canvas.onpointerdown=e=>{
-  if(!e.isPrimary||busy||(!lab&&!cropping)||boxes.length>=12)return
+  if(!e.isPrimary||busy||(!lab&&!cropping))return
+  if(boxes.length>=12){note('Undo or clear a mask before adding another.');return}
   start=point(e);canvas.setPointerCapture(e.pointerId)
 }
 canvas.onpointermove=e=>{if(start&&e.isPrimary)paint(rectangle(e))}
@@ -176,7 +178,10 @@ function lock(value){
 }
 async function request(url){
   const res=await fetch(url,{method:'POST',body:photo})
-  if(!res.ok)throw Error((await res.json()).detail||'Analysis failed.')
+  if(!res.ok){
+    const error=await res.json().catch(()=>({}))
+    throw Error(error.detail||'Analysis failed. Try a smaller image or restart the server.')
+  }
   return res.json()
 }
 async function scan(){

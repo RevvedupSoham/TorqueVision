@@ -2,6 +2,7 @@
 import io
 import os
 import sys
+import socket
 import webbrowser
 from pathlib import Path
 
@@ -19,6 +20,12 @@ SOURCE = os.environ.get("TV_MODEL", "kanaksar/carcheck-vit-stanford-cars")
 OPTIONS = {} if "TV_MODEL" in os.environ else dict(revision="e0c1425218be438e9c9742a455e4873adfe30a4c")
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 torch.set_num_threads(min(4, torch.get_num_threads()))
+# Avoid network calls on repeat starts when all pinned files are present.
+if OPTIONS:
+    from huggingface_hub import try_to_load_from_cache
+    files = ("config.json", "preprocessor_config.json", "model.safetensors")
+    if all(isinstance(try_to_load_from_cache(SOURCE, name, **OPTIONS), str) for name in files):
+        OPTIONS["local_files_only"] = True
 processor = ViTImageProcessor.from_pretrained(SOURCE, **OPTIONS)
 model = ViTForImageClassification.from_pretrained(
     SOURCE, use_safetensors=True, **OPTIONS
@@ -118,7 +125,19 @@ async def evidence(request: Request):
     return await run_in_threadpool(explain, await read_photo(request))
 
 
+def local_socket():
+    server = socket.socket()
+    try:
+        server.bind(("127.0.0.1", 8000))
+    except OSError:
+        server.bind(("127.0.0.1", 0))
+    return server
+
+
 if __name__ == "__main__":
-    if "--open" in sys.argv:
-        Timer(1.5, webbrowser.open, args=("http://127.0.0.1:8000",)).start()
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    with local_socket() as sock:
+        url = f"http://127.0.0.1:{sock.getsockname()[1]}"
+        print(f"TorqueVision is starting at {url}  |  Ctrl+C to stop", flush=True)
+        if "--open" in sys.argv:
+            Timer(1.5, webbrowser.open, args=(url,)).start()
+        uvicorn.Server(uvicorn.Config(app, host="127.0.0.1")).run(sockets=[sock])
