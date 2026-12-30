@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TorqueVision • Badge test</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1130px;padding:0 5%;background:#0c0f13;color:#f4f6f8;font:16px/1.5 system-ui}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{height:88px;border-bottom:1px solid #30363c}strong{font:bold italic 24px Arial;letter-spacing:-1px}
+b,small{color:#c0fa57}small,summary{font:13px monospace;letter-spacing:1px}
+h1{font:italic 800 clamp(36px,5vw,66px)/1 Arial;letter-spacing:-2px;margin:50px 0 12px}
+p{color:#aab4c1;margin:8px 0 22px}main{display:grid;grid-template-columns:1.45fr 1fr;gap:20px}
+section{border:1px solid #313740;background:#15191f;border-radius:18px;padding:22px;min-width:0}
+button,label{background:#262e38;border:none;border-radius:9px;padding:12px 16px;font:bold 14px Arial;color:inherit;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}button:hover:enabled,label:hover{filter:brightness(1.2)}
+#run{background:#c0fa57;color:#101411;width:100%;margin-top:18px;padding:16px}
+#stage{margin:18px 0;background:radial-gradient(#353e49 1px,transparent 1px) 0 0/16px 16px;min-height:245px;display:grid;place-items:center;border:1px dashed #444b55;border-radius:10px}
+canvas{width:100%;touch-action:none;cursor:crosshair}h2{font-size:20px}article{border-top:1px solid #37404b;padding:17px 0;font-size:14px}
+article div{margin:10px 0}article span{flex:1}progress{width:100%;accent-color:#c0fa57}details{margin:28px 0;color:#acb7c4}summary{cursor:pointer}
+@media(max-width:740px){main{display:block}section{margin-bottom:14px}}
+</style>
+<header><strong><b>///</b> TorqueVision</strong><small id="device">LOCAL LAB</small></header>
+<h1>Intelligence in every curve</h1>
+<p>Can the model still recognise your car when you hide the badge?</p>
+<main>
+<section>
+<div class="row"><small>01 / VEHICLE PHOTO</small><button id="choose">Choose photo</button></div>
+<input type="file" hidden id="file" accept="image/jpeg,image/png,image/webp">
+<div id="stage"><span id="hint">Drop a car photo here</span><canvas hidden></canvas></div>
+<p>Drag over each logo, model name or plate. Leave the photo unmarked for a single prediction.</p>
+<div class="row"><span id="count">0 masks</span><button id="undo" disabled>Undo mask</button></div>
+<button disabled id="run">Identify car →</button>
+</section>
+<section aria-live="polite"><small>02 / TOP MATCHES</small><div id="results"></div>
+<p>Scores reflect relative model preferences. An unsupported car can still receive a high score.</p></section>
+</main>
+<details><summary id="catalog">Supported vehicles</summary><ol id="list"></ol></details>
+<script>
+const $=id=>document.getElementById(id), c=document.querySelector('canvas'),ctx=c.getContext('2d')
+let photo,img,boxes=[],start,version=0
+fetch('/labels').then(r=>r.json()).then(d=>{
+ $('device').textContent='LOCAL • '+d.device.toUpperCase()
+ $('catalog').textContent=d.classes.length+' supported labels'
+ for(let name of d.classes){let li=document.createElement('li');li.textContent=name;$('list').append(li)}
+})
+function reset(){
+ version++
+ $('results').textContent=photo?'Ready to analyse.':'Choose a photo with one car in frame.'
+ $('count').textContent=boxes.length+' mask'+(boxes.length===1?'':'s')
+ $('undo').disabled=!boxes.length
+ $('run').disabled=!photo
+ $('run').textContent=boxes.length?'Compare both views →':'Identify car →'
+}
+reset()
+function paint(extra=[]){
+ ctx.drawImage(img,0,0,c.width,c.height)
+ ctx.fillStyle='#12161c'
+ for(let [x,y,u,v] of [...boxes,...extra])ctx.fillRect(x*c.width,y*c.height,(u-x)*c.width,(v-y)*c.height)
+}
+async function load(f){
+ if(!f)return
+ let next=new Image(),url=URL.createObjectURL(f)
+ try{
+  if(f.size>12000000)throw Error()
+  next.src=url;await next.decode()
+  if(next.width*next.height>25000000)throw Error()
+  photo=f;img=next;boxes=[];start=null
+  c.width=img.width;c.height=img.height;c.hidden=false;$('hint').hidden=true;paint();reset()
+ }catch{alert('Choose a JPEG, PNG or WebP under 12 MB and 25 megapixels.')}
+ finally{URL.revokeObjectURL(url)}
+}
+$('choose').onclick=()=>$('file').click()
+$('file').onchange=e=>load(e.target.files[0])
+$('stage').ondragover=e=>e.preventDefault()
+$('stage').ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])}
+function point(e){
+ let r=c.getBoundingClientRect()
+ return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height].map(n=>Math.min(1,Math.max(0,n)))
+}
+function rect(e){
+ let [x,y]=start,[u,v]=point(e)
+ return [Math.min(x,u),Math.min(y,v),Math.max(x,u),Math.max(y,v)]
+}
+c.onpointerdown=e=>{start=point(e);c.setPointerCapture(e.pointerId)}
+c.onpointermove=e=>{if(start)paint([rect(e)])}
+c.onpointercancel=()=>{start=null;paint()}
+c.onpointerup=e=>{
+ if(!start)return
+ let box=rect(e);start=null
+ if(box[2]>box[0]&&box[3]>box[1])boxes.push(box)
+ paint();reset()
+}
+$('undo').onclick=()=>{boxes.pop();paint();reset()}
+$('run').onclick=async()=>{
+ let id=version,out=$('results')
+ $('run').disabled=true;out.textContent='Analysing locally…'
+ try{
+  let r=await fetch('/compare?boxes='+encodeURIComponent(boxes.join(';')),{method:'POST',body:photo})
+  let data=await r.json()
+  if(id!==version)return
+  if(!r.ok)throw Error(data.detail)
+  out.replaceChildren()
+  data.forEach((d,i)=>{
+   let panel=document.createElement('article')
+   panel.innerHTML='<h2>'+(i?'Masked':'Original')+'</h2>'
+   for(let [name,score] of d.top){
+    let row=document.createElement('div');row.className='row'
+    row.innerHTML='<span></span><b></b>'
+    row.firstChild.textContent=name;row.lastChild.textContent=(score*100).toFixed(2)+'%'
+    panel.append(row)
+   }
+   out.append(panel)
+  })
+  if(data.length===2){
+   let delta=(data[1].original_leader_score-data[0].original_leader_score)*100
+   out.append((data[0].top[0][0]===data[1].top[0][0]?'Same':'Different')+' top match. Original winner changed by '+delta.toFixed(2)+' percentage points.')
+  }
+ }catch(e){if(id===version)out.textContent=e.message}
+ finally{if(id===version)$('run').disabled=false}
+}
+</script></html>
