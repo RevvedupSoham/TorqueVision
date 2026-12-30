@@ -5,6 +5,18 @@ How much does a badge matter when identifying a car? TorqueVision runs the same 
 
 ![AI-generated orange sports coupe used for the live demo](static/r8.webp)
 
+## Checkpoint 1
+
+Run the local app with **Start-TorqueVision.cmd** on Windows. Extract the entire repository first. The three Word files in [docs](docs/) are included in every download of this checkpoint.
+
+| Guide | Contents |
+| --- | --- |
+| [Getting started](docs/01_Getting_Started.docx) | Windows setup, first prediction, interpreting scores and troubleshooting |
+| [Technical guide](docs/02_Technical_Guide.docx) | Model source, request flow, local API and evidence map |
+| [Validation and experiments](docs/03_Validation_and_Experiments.docx) | Test scope, release limits and the controlled badge experiment |
+
+[Windows checkpoint status](https://github.com/RevvedupSoham/TorqueVision/actions/workflows/checkpoint.yml)
+
 ## A one-minute walkthrough
 
 1. **Identify** a single vehicle from a photo. Crop out a distracting background or a second car. The three alternatives are live model scores.
@@ -16,17 +28,20 @@ The included image is an AI-generated interpretation of an Audi R8. In a CPU tes
 
 ## Run locally on Windows
 
-With Python 3.11 or 3.12 and the Python launcher installed, double-click **Start-TorqueVision.cmd** in the extracted folder. Leave the terminal open. If the launcher is unavailable, use the manual commands below.
+Install 64-bit Python 3.12 or 3.11. Double-click **Start-TorqueVision.cmd** and keep the terminal open. The first run installs packages into .venv and downloads about 344 MB of model weights. CPU inference is supported. No model files or user images are committed.
 
-From the project folder in PowerShell, run
+The browser opens automatically. If needed, use the URL printed in the terminal, normally http://127.0.0.1:8000. If that port is busy, the app selects a free port. Each port has separate browser storage, so reopen the original address to access its Garage. Press Ctrl+C to stop the server.
 
-```powershell
-py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe app.py
-```
+From PowerShell in the project directory, choose one command at a time.
 
-Open http://127.0.0.1:8000 once startup completes. The first run downloads about 344 MB of model weights from Hugging Face in addition to Python dependencies. CPU works. A CUDA-enabled PyTorch installation uses the GPU automatically. To use a local copy, set TV_MODEL to a directory containing the model configuration, processor configuration and safetensors weights before launching.
+| Command | Purpose |
+| --- | --- |
+| `python launch.py` | Alternative to double-clicking the launcher |
+| `.\Start-TorqueVision.cmd --check` | Install if needed and run all seven checks without opening a browser |
+| `python launch.py --repair` | Rerun installation and dependency checks before startup |
+| `python launch.py --check` | Run the same checks from Python, including on Linux |
+
+The launcher uses CPU PyTorch by default on Linux. For an existing compatible CUDA environment, run `python app.py --open` directly with the dependencies installed. To test on a local model, set TV_MODEL to its configuration, processor and safetensors directory. The default model works offline once all three files are cached.
 
 ## Try a badge test
 
@@ -90,4 +105,4 @@ Each run saves validation metrics in run.json and the checkpoint with the highes
 
 ## Development checks
 
-Within the project environment run `python -m unittest test_pipeline` to check image handling, masking, score normalisation and split validation. The tests load the same model as the server. Run the app only on localhost.
+Within the project environment run `python -m unittest test_pipeline test_server` to check image handling, masking, score normalisation and split validation. The tests load the same model as the server. Run the app only on localhost.
