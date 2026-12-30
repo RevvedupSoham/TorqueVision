@@ -5,15 +5,24 @@ How much does a badge matter when identifying a car? TorqueVision runs the same 
 
 ![AI-generated orange sports coupe used for the live demo](static/r8.webp)
 
-## Checkpoint 1
+## Checkpoint 2 — recognition results
 
-Run the local app with **Start-TorqueVision.cmd** on Windows. Extract the entire repository first. The three Word files in [docs](docs/) are included in every download of this checkpoint.
+The pretrained model placed the correct vehicle first on **292 of 392 photos (74.5%)** and in the top three on **347 (88.5%)**. We sampled two photos per supported label from the Stanford Cars test split. These numbers describe the pilot, not accuracy on new vehicles.
+
+**Did the badge matter?** Covering one emblem changed four winners in 24 selected photos. First-choice accuracy stayed at 19/24 because one correct answer was lost and one was gained. Hiding an equally sized patch elsewhere changed five winners. This small comparison leaves the question open.
+
+[Read the study and inspect the data](research/) or [download the standalone results explorer](https://github.com/RevvedupSoham/TorqueVision/raw/refs/heads/main/static/results.html). Open the downloaded HTML in a browser to search predictions, inspect mistakes or compare masks. No setup or model download is needed for the report.
+
+## Checkpoint 1 — local application
+
+Run the local app with **Start-TorqueVision.cmd** on Windows. Extract the entire repository first. The Word files in [docs](docs/) are included in every download of this checkpoint.
 
 | Guide | Contents |
 | --- | --- |
 | [Getting started](docs/01_Getting_Started.docx) | Windows setup, first prediction, interpreting scores and troubleshooting |
 | [Technical guide](docs/02_Technical_Guide.docx) | Model source, request flow, local API and evidence map |
 | [Validation and experiments](docs/03_Validation_and_Experiments.docx) | Test scope, release limits and the controlled badge experiment |
+| [Recognition pilot](docs/04_Recognition_Pilot.docx) | Checkpoint 2 results, individual prediction changes and limits |
 
 [Windows checkpoint status](https://github.com/RevvedupSoham/TorqueVision/actions/workflows/checkpoint.yml)
 
@@ -53,11 +62,11 @@ The launcher uses CPU PyTorch by default on Linux. For an existing compatible CU
 
 This prototype uses [kanaksar/carcheck-vit-stanford-cars](https://huggingface.co/kanaksar/carcheck-vit-stanford-cars) with a pinned revision, PyTorch, Transformers and FastAPI. The model repository lists Apache 2.0. No weights or dataset images are distributed here.
 
-The pretrained Vision Transformer always chooses among 196 Stanford Cars labels. It can confidently mislabel newer vehicles, unsupported Indian models, unusual crops and even non-car photos. Scores are softmax outputs. They do not establish the probability of a correct identification. No custom checkpoint is shipped. Badge-independent accuracy is unmeasured.
+The pretrained Vision Transformer always chooses among 196 Stanford Cars labels. It can confidently mislabel newer vehicles, unsupported Indian models, unusual crops and even non-car photos. Scores are softmax outputs. They do not establish the probability of a correct identification. No custom checkpoint is shipped. The small badge pilot does not establish independence from logos.
 
 ## Next experiment
 
-Collect labelled photos with permission, grouping shots of each physical car together to prevent leakage. Reserve unseen cars for testing. Record top-1 and top-3 accuracy on the same images before and after masking badges, with an equal-area control mask away from the badge. Report sample counts, prediction flips and per-view results. Compare the baseline with a model fine-tuned using masked training examples.
+Collect a new set of labelled photos with permission, grouping shots of each physical car together to prevent leakage. Reserve unseen cars for testing. Record top-1 and top-3 accuracy on the same images before and after masking badges, with an equal-area control mask away from the badge. Report sample counts, prediction flips and per-view results. Compare the baseline with a model fine-tuned using masked training examples.
 
 ## Smoke test
 

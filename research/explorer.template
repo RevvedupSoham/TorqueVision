@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TorqueVision — Recognition results</title>
+<style>
+*{box-sizing:border-box}body{color:#f8f6f4;background:#101113;font:16px/1.55 system-ui;margin:auto;padding:30px 5% 65px;max-width:1190px}
+header,.controls{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px}
+header{padding-bottom:18px;border-bottom:1px solid #33353a}
+b{font-size:22px;font-style:italic;letter-spacing:-1px}
+small,a,b i,strong{color:#ff8647}small{font:600 12px monospace;text-transform:uppercase;letter-spacing:1px}
+h1{font-size:clamp(36px,5vw,62px);letter-spacing:-.055em;line-height:1.08;margin:44px 0 14px}
+h2{margin:35px 0 12px;font-size:26px;letter-spacing:-.03em}p{max-width:760px;color:#c0c1c7}
+#stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px;margin:24px 0}
+article,.scroll{background:#191b20;border-radius:15px;border:1px solid #35383e;overflow:auto}
+article{padding:20px}strong{display:block;font-size:34px}span{color:#bbbfc9;font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:14px;min-width:585px}
+td,th{text-align:left;padding:12px 16px;border-bottom:1px solid #31343a}
+th{background:#23262c;color:#f2f2f2;position:sticky;top:0}
+input,select{background:#1d2026;color:white;border-radius:9px;padding:12px;border:1px solid #484b51;font:inherit;max-width:100%}
+.controls{justify-content:start;margin:14px 0}#scroll{max-height:520px}
+details{margin-top:22px}summary{cursor:pointer;color:#ffad81}tr:last-child td{border:0}
+</style>
+<header><b><i>///</i> TorqueVision</b><small>Checkpoint 2 &nbsp; / &nbsp; Model evaluation</small></header>
+<h1>Can the model identify the car?</h1>
+<p>Two photos per label from the Stanford Cars test split. This is a fixed sample of a pretrained model’s predictions. It does not establish accuracy on unfamiliar vehicles or new model years.</p>
+<div id="stats"></div>
+<h2>What changes when the badge disappears?</h2>
+<p>On 24 selected photos, we covered a visible emblem and then a different patch of the same size. The last column tracks the average score assigned to the dataset label, even when another label wins.</p>
+<div class="scroll"><table><thead><tr><th>View</th><th>Top 1</th><th>Top 3</th><th>Winner changes</th><th>Mean label score</th></tr></thead><tbody id="modes"></tbody></table></div>
+<p id="effect"></p>
+<h2>Inspect individual predictions</h2>
+<p>Search dataset labels or filter for mistakes. Choose the badge subset to see the correct label’s score before masking, with the badge covered and with the control patch covered.</p>
+<div class="controls"><input type="search" id="query" placeholder="Search labels" aria-label="Search labels">
+<select id="filter" aria-label="Select cases"><option value="all">All predictions</option><option value="miss">Wrong first choice</option><option value="near">Correct in second or third</option><option value="lost">Outside top three</option><option value="badge">Badge subset</option></select><span id="count" role="status"></span></div>
+<div class="scroll" id="scroll"><table><thead id="head"></thead><tbody id="cases"></tbody></table></div>
+<details><summary>Method and limits</summary>
+<p>Rows use zero-based indices across both test files in order. A random seed of 42 selects two images for each of 196 labels. Rank is the position of the dataset label among all candidates. Unknown models still receive predictions. The provenance of the model’s training data does not rule out overlap.</p>
+<p>Badge cases were selected by visibility. They are a small, non-random subset. Covering a rectangle also removes nearby pixels. The model may still see other identifying details such as lettering or wheel emblems.</p>
+<a href="https://github.com/RevvedupSoham/TorqueVision/tree/main/research">View data and reproduction instructions</a></details>
+<script>
+const data=__RESULTS__
+const $=id=>document.getElementById(id), fmt=v=>(100*v).toFixed(1)+'%'
+const {images,labels,badges}=data, n=images.length, m=badges.images.length
+function add(parent,tag,text){
+ const e=document.createElement(tag);e.textContent=text;parent.append(e);return e
+}
+function row(parent,values,tag='td'){
+ const tr=add(parent,'tr','')
+ for(const value of values)add(tr,tag,value)
+}
+for(const [title,value,caption] of [['Test photos',n,'196 labels, two per label'],['Correct first choice',fmt(data.correct_at_1/n),data.correct_at_1+' of '+n],['Correct in top three',fmt(data.correct_at_3/n),data.correct_at_3+' of '+n]]){
+ const a=add($('stats'),'article','');add(a,'small',title);add(a,'strong',value);add(a,'span',caption)
+}
+for(const [k,label] of [['original','Original'],['badge','Badge hidden'],['control','Control hidden']]){
+ const r=badges.summary[k]
+ row($('modes'),[label,r.correct_at_1+'/'+m,r.correct_at_3+'/'+m,r.flips,fmt(r.mean_target_score)])
+}
+const diff=badges.summary.control.correct_at_1-badges.summary.badge.correct_at_1
+$('effect').textContent=(diff?'Hiding the badge yielded '+Math.abs(diff)+(diff>0?' fewer':' more')+' correct first choices than hiding the control.':'Both masks produced the same number of correct first choices.')+' This small sample cannot establish badge independence.'
+function render(){
+ const f=$('filter').value, paired=f==='badge', q=$('query').value.trim().toLowerCase()
+ $('head').replaceChildren();$('cases').replaceChildren();$('scroll').scrollTop=0
+ row($('head'),paired?['Row','Dataset label','Original','Badge','Control']:['Row','Dataset label','First choice','True rank','Label score'],'th')
+ const rows=(paired?badges.images:images).filter(r=>labels[r.target].toLowerCase().includes(q)&&
+  (f==='all'||paired||(f==='miss'&&r.rank>1)||(f==='near'&&r.rank>1&&r.rank<=3)||(f==='lost'&&r.rank>3)))
+ for(const r of rows)row($('cases'),[r.row,labels[r.target],...(paired?[r.original,r.badge,r.control].map(v=>fmt(v.score)):[labels[r.top3[0]],r.rank,fmt(r.score)])])
+ $('count').textContent=rows.length+' matching photos'
+}
+$('query').oninput=$('filter').onchange=render;render()
+</script></html>
