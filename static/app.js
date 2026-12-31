@@ -100,6 +100,8 @@ function reset(){
   seq++;lock(false);start=null;report=evidence=null
   $('hero').hidden=lab||!!photo
   $('work').hidden=!lab&&!photo
+  $('workspace').hidden=lab&&!photo
+  $('demoState').hidden=!lab||!!photo
   setupLab()
   if(!photo) refreshCount()
   $('stage').classList.toggle('lab',lab||cropping)
@@ -136,7 +138,7 @@ function route(){
     lab=page==='lab';boxes=[];cropping=false
     if(!lab&&specimen)fresh()
     else reset()
-    if(lab&&!photo)labDemo()
+    if(lab&&!photo)openDemo(true)
   }
   document.title='TorqueVision • '+document.querySelector('nav .active').textContent
   window.scrollTo(0,0)
@@ -157,10 +159,7 @@ document.querySelector('.brand').onclick=()=>{if(photo)fresh()}
 $('labLink').onclick=()=>location.hash='lab'
 $('labUpload').onclick=$('choose').onclick=$('change').onclick=()=>$('file').click()
 $('file').onchange=e=>{load(e.target.files[0]);e.target.value=''}
-$('demo').onclick=async()=>{
-  try{await load(await (await fetch('/static/apex.webp')).blob(),true)}
-  catch{note('Could not open the demo. Choose a photo instead.')}
-}
+$('demo').onclick=()=>openDemo(false)
 for(const type of ['dragover','drop','dragleave']){
   document.addEventListener(type,e=>{
     e.preventDefault()
@@ -168,16 +167,29 @@ for(const type of ['dragover','drop','dragleave']){
     if(type==='drop'&&!$('scanner').hidden)load(e.dataTransfer.files[0])
   })
 }
-async function labDemo(){
+function demoError(){
+  if(lab&&!photo){
+    $('demoMessage').textContent='The demo couldn’t open. Retry or upload a photo.'
+    $('retryDemo').hidden=false
+  }else note('Could not open the demo. Try again or upload a photo.')
+}
+async function openDemo(forLab){
+  if(busy)return
   const id=++seq
+  note('')
+  $('demoMessage').textContent='Opening the lab demo…'
+  $('retryDemo').hidden=true
   try{
-    const res=await fetch('/static/sls.webp')
+    const res=await fetch(forLab?'/static/sls.webp':'/static/apex.webp',{cache:'no-cache'})
     if(!res.ok)throw Error()
     const blob=await res.blob()
-    if(seq===id&&lab)await load(blob,true,false,true)
-  }catch{if(id===seq)note('Cannot open the demo. Upload your own photo.')}
+    if(id!==seq)return
+    if(!blob.size||blob.size>12000000)throw Error()
+    // Only these two bundled files have a known format. Still decode before use.
+    await load(blob.slice(0,blob.size,'image/webp'),true,false,forLab)
+  }catch{if(id===seq)demoError()}
 }
-$('restoreDemo').onclick=labDemo
+$('retryDemo').onclick=$('restoreDemo').onclick=()=>openDemo(true)
 async function load(file,isDemo=false,isCrop=false,isSpecimen=false){
   if(busy){note('Please wait for the current analysis to finish.');return}
   if(!file){note('Could not load this image. Try a smaller photo.');return}
@@ -189,15 +201,22 @@ async function load(file,isDemo=false,isCrop=false,isSpecimen=false){
     next.src=url;await next.decode()
     if(id!==seq)return
     if(next.width*next.height>25000000)throw Error()
-    specimen=isSpecimen;demo=isDemo;photo=file;image=next;boxes=[];cropping=false;cropped=isCrop
-    if(specimen)boxes=[region("badge")]
-    if(!isCrop)original=file
-    canvas.width=image.width;canvas.height=image.height
-    reset()
-    window.scrollTo(0,0)
-    if(!lab)await scan()
-  }catch{note('Cannot open this image. Try a photo under 25 megapixels.')}
-  finally{URL.revokeObjectURL(url)}
+  }catch{
+    if(id!==seq)return
+    if(isDemo&&!isCrop)demoError()
+    else{
+      if(lab&&!photo)demoError()
+      note('Cannot open this image. Try a photo under 25 megapixels.')
+    }
+    return
+  }finally{URL.revokeObjectURL(url)}
+  specimen=isSpecimen;demo=isDemo;photo=file;image=next;boxes=[];cropping=false;cropped=isCrop
+  if(specimen)boxes=[region("badge")]
+  if(!isCrop)original=file
+  canvas.width=image.width;canvas.height=image.height
+  reset()
+  window.scrollTo(0,0)
+  if(!lab)await scan()
 }
 function point(e){
   const r=canvas.getBoundingClientRect()

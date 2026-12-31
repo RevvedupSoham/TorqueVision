@@ -1,5 +1,6 @@
 """TorqueVision | local paired vehicle classification."""
 import io
+import mimetypes
 import os
 import sys
 import socket
@@ -31,6 +32,8 @@ model = ViTForImageClassification.from_pretrained(
     SOURCE, use_safetensors=True, **OPTIONS
 ).eval().to(DEVICE)
 app = FastAPI()
+# Windows MIME registrations vary. Serve the bundled photos consistently.
+mimetypes.add_type("image/webp", ".webp")
 app.mount("/static", StaticFiles(directory=Path(__file__).with_name("static")))
 inference_lock = Lock()
 

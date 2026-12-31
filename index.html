@@ -58,7 +58,12 @@
 <button id="labUpload"><svg viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M3 14v5q0 2 2 2h14q2 0 2-2v-5"/></svg>Upload photo</button>
 </div>
 <div class="workTitle"><button id="back">← Start over</button><small id="mode">Vehicle identification</small></div>
-<div class="grid"><div>
+<article id="demoState" role="status" hidden>
+<svg aria-hidden="true"><use href="#flask"/></svg>
+<h2 id="demoMessage">Opening the lab demo…</h2>
+<button id="retryDemo" hidden>Retry demo</button>
+</article>
+<div class="grid" id="workspace"><div>
 <div id="stage"><div id="frame"><canvas id="image" hidden aria-label="Selected car. Drag to cover a region in Badge Lab."></canvas>
 <div id="wipe" hidden>
 <span>Original</span><span>Masked</span>

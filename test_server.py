@@ -40,6 +40,12 @@ class ServerTests(unittest.TestCase):
         self.assertIn(b"TorqueVision", self.fetch("/"))
         for file in ("style.css", "app.js", "r8.webp"):
             self.assertTrue(self.fetch("/static/"+file))
+        for name in ("sls.webp", "apex.webp"):
+            with self.subTest(name=name), urlopen(self.url+"/static/"+name, timeout=10) as response:
+                self.assertEqual(response.headers.get_content_type(), "image/webp")
+                data = response.read()
+                self.assertLessEqual(len(data), 12_000_000)
+                self.assertEqual(data[:4]+data[8:12], b"RIFFWEBP")
         self.assertEqual(len(json.loads(self.fetch("/labels"))["classes"]), 196)
 
     def test_second_instance(self):
