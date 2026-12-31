@@ -6,6 +6,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parent
 ENV = ROOT / ".venv"
+if os.name == "nt" and Path(sys.prefix).resolve() == (ROOT / ".runtime" / "env").resolve():
+    ENV = ROOT / ".runtime" / "env"
 PYTHON = ENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
@@ -14,8 +16,8 @@ def run(*args):
 
 
 def main():
-    if sys.version_info[:2] not in {(3, 11), (3, 12)} or sys.maxsize <= 2**32:
-        sys.exit("Use 64-bit Python 3.11 or 3.12. For Windows, run py -3.12 launch.py")
+    if not (3, 11) <= sys.version_info[:2] < (3, 14) or sys.maxsize <= 2**32:
+        sys.exit("Use Start-TorqueVision.cmd on Windows for automatic setup, or 64-bit Python 3.11–3.13.")
     if not PYTHON.is_file():
         print("Creating the project environment...", flush=True)
         subprocess.run([sys.executable, "-m", "venv", str(ENV)], check=True)
@@ -43,4 +45,4 @@ if __name__ == "__main__":
         pass
     except (OSError, subprocess.CalledProcessError) as exc:
         print(exc)
-        sys.exit("Check your connection and Python version. Retry with python launch.py --repair")
+        sys.exit("Check the error above. Retry with Start-TorqueVision.cmd --repair on Windows or python launch.py --repair.")

@@ -10,3 +10,4 @@ results/
 *.png
 *.webp
 !static/r8.webp
+.runtime/
