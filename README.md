@@ -37,7 +37,11 @@ The included image is an AI-generated interpretation of an Audi R8. In a CPU tes
 
 ## Run locally on Windows
 
-Install 64-bit Python 3.12 or 3.11. Double-click **Start-TorqueVision.cmd** and keep the terminal open. The first run installs packages into .venv and downloads about 344 MB of model weights. CPU inference is supported. No model files or user images are committed.
+On **Windows x64**, double-click **Start-TorqueVision.cmd** and keep the terminal open. You do not need to install Python or change PATH. Existing working project environments are reused. If you already cloned the project, close the server, run `git pull --ff-only origin main` from the repository and launch as usual.
+
+On a fresh install, Windows PowerShell downloads a pinned [uv](https://github.com/astral-sh/uv) package from PyPI. The launcher checks the SHA-256 hashes of both the archive and the extracted executable. It then downloads a compatible Python runtime into `.runtime`, creates `.venv`, installs dependencies and loads the model. Allow internet access for the initial setup, including the 344 MB model download. Later launches can run offline with the installed environment and model cache intact.
+
+The AI backend still uses Python. Manual developer setups support 64-bit Python 3.11 through 3.13. The double-click route selects a compatible interpreter automatically. If an existing `.venv` cannot start, the launcher leaves it in place and uses `.runtime\env` instead. In that case, replace `.venv` with `.runtime\env` in the training commands.
 
 The browser opens automatically. If needed, use the URL printed in the terminal, normally http://127.0.0.1:8000. If that port is busy, the app selects a free port. Each port has separate browser storage, so reopen the original address to access its Garage. Press Ctrl+C to stop the server.
 
@@ -45,9 +49,9 @@ From PowerShell in the project directory, choose one command at a time.
 
 | Command | Purpose |
 | --- | --- |
-| `python launch.py` | Alternative to double-clicking the launcher |
+| `.\Start-TorqueVision.cmd` | Start the app with automatic runtime setup |
 | `.\Start-TorqueVision.cmd --check` | Install if needed and run all seven checks without opening a browser |
-| `python launch.py --repair` | Rerun installation and dependency checks before startup |
+| `.\Start-TorqueVision.cmd --repair` | Rerun installation and dependency checks before startup |
 | `python launch.py --check` | Run the same checks from Python, including on Linux |
 
 The launcher uses CPU PyTorch by default on Linux. For an existing compatible CUDA environment, run `python app.py --open` directly with the dependencies installed. To test on a local model, set TV_MODEL to its configuration, processor and safetensors directory. The default model works offline once all three files are cached.
