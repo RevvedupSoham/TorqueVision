@@ -11,3 +11,8 @@ results/
 *.webp
 !static/r8.webp
 .runtime/
+!static/apex.webp
+!static/catalog.webp
+!static/garage.webp
+!static/lab.webp
+/generated_images/

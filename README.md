@@ -3,7 +3,13 @@
 
 How much does a badge matter when identifying a car? TorqueVision runs the same vehicle classifier on an original photo and a copy with regions you select covered. Compare the three highest-scoring labels and the change in the original winner's score.
 
-![AI-generated orange sports coupe used for the live demo](static/r8.webp)
+![AI-generated chartreuse sports coupe used in the dashboard](static/apex.webp)
+
+## Interactive dashboard
+
+Switch between **Photo** and **Edge view** for a contour sweep of the studio car. Edge view uses local image gradients. The headlight and intake labels are illustrative. For an explanation based on the classifier, run a scan and select **Show evidence map**.
+
+Use the sliders icon to reduce animation or hide the feature labels. The default follows your system motion preference. The dashboard bundles its images and fonts for offline use. The Barlow and Manrope font licences are in [static/fonts](static/fonts/).
 
 ## Checkpoint 2 — recognition results
 
@@ -33,7 +39,7 @@ Run the local app with **Start-TorqueVision.cmd** on Windows. Extract the entire
 3. Open **Badge lab**, cover a region and compare both rankings. An unchanged prediction can still be wrong.
 4. **Save to Garage** to keep a snapshot of the current report in browser storage or export it as JSON. Raw photos stay out of reports. The server processes images locally in memory. Clearing site data removes saved reports.
 
-The included image is an AI-generated interpretation of an Audi R8. In a CPU test the baseline picked a McLaren MP4-12C first and an Audi R8 second. This is a useful example of ambiguity, excluded from evaluation. The weak-match hint uses a 50% display threshold, not a validated rejection rule.
+The new demo is an AI-generated interpretation of a Lamborghini Aventador. In a CPU test the baseline picked a Lamborghini Gallardo first and the Aventador second. This is a useful example of ambiguity, excluded from evaluation. The weak-match hint uses a 50% display threshold, not a validated rejection rule.
 
 ## Run locally on Windows
 

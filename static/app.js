@@ -1,6 +1,6 @@
 'use strict'
 const $ = id => document.getElementById(id)
-const canvas = document.querySelector('canvas'), ctx = canvas.getContext('2d')
+const canvas = $('image'), ctx = canvas.getContext('2d')
 const key = 'torquevision.reports.v2'
 let photo, image, original, demo, boxes=[], start, report, evidence, labels=[]
 let seq=0, lab=false, busy=false, cropping=false, cropped=false
@@ -12,18 +12,27 @@ function element(tag,text,cls=''){
   node.className=cls
   return node
 }
+const makeOf=name=>['AM General','Aston Martin','Land Rover'].find(m=>name.startsWith(m+' '))||name.split(' ')[0]
 function renderCatalog(){
   const terms=$('search').value.trim().toLowerCase().split(/\s+/)
-  const filtered=labels.filter(name=>terms.every(t=>name.toLowerCase().includes(t)))
+  const filtered=labels.filter(name=>(!$("make").value||makeOf(name)===$("make").value)&&terms.every(t=>name.toLowerCase().includes(t)))
   $('total').textContent=filtered.length+' of '+labels.length+' labels'
-  $('models').replaceChildren(...filtered.map(name=>element('article',name)))
+  $('models').replaceChildren(...filtered.map(name=>{
+    const item=element('article','')
+    const make=makeOf(name)
+    item.append(element('span',make),element('h3',name.slice(make.length).trim()))
+    return item
+  }))
+  if(!filtered.length)$('models').append(element('p','No results. Try another make or year.'))
+
 }
-$('search').oninput=renderCatalog
+$('make').onchange=$('search').oninput=renderCatalog
 fetch('/labels').then(r=>r.json()).then(data=>{
   labels=data.classes
+  for(const make of Array.from(new Set(labels.map(makeOf))).sort())$('make').add(new Option(make,make))
   $('device').textContent='Local · '+data.device.toUpperCase()
   $('device').className='device ok'
-  $('coverage').textContent='Explore '+labels.length+' supported labels →'
+  $('coverage').textContent='Browse '+labels.length+' vehicle labels'
   renderCatalog()
 }).catch(()=>{$('device').textContent='Offline';note('Start the local server and reload the page.')})
 
@@ -39,13 +48,15 @@ function paint(extra){
 }
 function reset(){
   seq++;lock(false);start=null;report=evidence=null
-  $('stage').classList.toggle('loaded',!!photo)
+  $('hero').hidden=!!photo
+  $('work').hidden=!photo
+  if(!photo) refreshCount()
   $('stage').classList.toggle('lab',lab||cropping)
   $('tools').hidden=!lab||!photo
   $('count').textContent=boxes.length+' of 12 masks'
   $('undo').disabled=$('clear').disabled=!boxes.length
   $('analysis').hidden=$('change').hidden=canvas.hidden=!photo
-  $('sample').hidden=$('upload').hidden=!!photo
+  $('upload').hidden=!!photo
   $('maptools').hidden=$('actions').hidden=true
   $('info').textContent=photo?((demo?'AI demo':'Your photo')+' · '+canvas.width+' × '+canvas.height):'Demo image · AI generated'
   $('mode').textContent=lab?'Badge lab':'Vehicle identification'
@@ -67,23 +78,36 @@ function route(){
   const page=['lab','catalog','garage'].includes(location.hash.slice(1))?location.hash.slice(1):'identify'
   for(const a of document.querySelectorAll('nav a'))a.classList.toggle('active',a.hash==='#'+page)
   for(const id of ['catalog','garage','scanner'])$(id).hidden=id!==(page==='identify'||page==='lab'?'scanner':page)
+  document.body.dataset.page=page
   if(page==='garage')garage()
+  if(page==='identify'||page==='lab')refreshCount()
   if(!$('scanner').hidden&&lab!==(page==='lab')){
     lab=page==='lab';boxes=[];cropping=false;reset()
   }
-  $('title').innerHTML=lab?'Does the badge matter<span>?</span>':'What car is that<span>?</span>'
-  $('eyebrow').textContent=lab?'02  /  Badge lab':'01  /  Vehicle identification'
-  $('lead').textContent=lab?'Hide a logo, grille or headlight. See whether the same car stays on top.':'Pick a photo of one car. Get three possible matches and explore which details influenced the result.'
-  $('upload').querySelector('h2').textContent=lab?'Choose a test photo':'Identify a vehicle'
+  $('title').innerHTML=lab?'Badge<br><span>Lab</span>':'Vehicle<br><span>Scanner</span>'
+  $('eyebrow').textContent=lab?'Visual comparison':'AI-powered recognition'
+  $('lead').textContent=lab?'Cover a badge or detail and compare the AI’s predictions before and after.':'Identify a car from a single photo. Compare the top three matches and see what influenced the AI.'
   document.title='TorqueVision • '+document.querySelector('nav .active').textContent
   window.scrollTo(0,0)
 }
-window.onhashchange=route
+function transition(update){
+  if(!document.startViewTransition||reduced())return update()
+  document.startViewTransition(update)
+}
+window.onhashchange=()=>transition(route)
+function fresh(){
+  seq++
+  photo=image=original=null;boxes=[];cropping=cropped=false
+  canvas.width=canvas.height=1
+  reset();window.scrollTo(0,0)
+}
+$('back').onclick=()=>transition(fresh)
+document.querySelector('.brand').onclick=()=>{if(photo)fresh()}
 $('labLink').onclick=()=>location.hash='lab'
 $('choose').onclick=$('change').onclick=()=>$('file').click()
 $('file').onchange=e=>{load(e.target.files[0]);e.target.value=''}
 $('demo').onclick=async()=>{
-  try{await load(await (await fetch('/static/r8.webp')).blob(),true)}
+  try{await load(await (await fetch('/static/apex.webp')).blob(),true)}
   catch{note('Could not open the demo. Choose a photo instead.')}
 }
 for(const type of ['dragover','drop','dragleave']){
@@ -108,6 +132,7 @@ async function load(file,isDemo=false,isCrop=false){
     if(!isCrop)original=file
     canvas.width=image.width;canvas.height=image.height
     reset()
+    window.scrollTo(0,0)
     if(!lab)await scan()
   }catch{note('Cannot open this image. Try a photo under 25 megapixels.')}
   finally{URL.revokeObjectURL(url)}
@@ -170,10 +195,12 @@ function renderReport(out,r){
     out.append(element('p',(same?'Same':'Different')+' winner. The original winner’s score changed by '+(change>0?'+':'')+change.toFixed(2)+' percentage points.','delta'))
   }
   out.append(element('p','Scores rank supported labels only. Cars outside the catalogue can still score highly.'))
-  if(r.demo)out.append(element('p','Synthetic demo inspired by an Audi R8. Results are live predictions.'))
+  if(r.demo)out.append(element('p',r.demoAsset==='apex'?'Synthetic demo inspired by a Lamborghini Aventador. Results are live predictions.':'Synthetic Audi R8 demo from a previous version.'))
 }
 function lock(value){
   busy=value
+  $('stage').classList.toggle('processing',value)
+  $('analysis').setAttribute('aria-busy',String(value))
   for(const name of ['run','map','crop','change','undo','clear'])$(name).disabled=value
 }
 async function request(url){
@@ -191,8 +218,9 @@ async function scan(){
   try{
     const views=await request('/compare?boxes='+encodeURIComponent(boxes.join(';')))
     if(seq!==id)return
-    report={date:new Date().toISOString(),demo,cropped,boxes:boxes.slice(),views}
+    report={date:new Date().toISOString(),demo,demoAsset:demo?'apex':undefined,cropped,boxes:boxes.slice(),views}
     renderReport($('results'),report)
+    if(!reduced())$('results').animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],{duration:450,easing:'ease-out'})
     $('actions').hidden=false;$('run').hidden=true;note('')
   }catch(e){if(seq===id)note(e.message+' Check the server and try again.')}
   finally{if(seq===id)lock(false)}
@@ -232,7 +260,7 @@ const read=()=>JSON.parse(localStorage.getItem(key)||'[]')
 $('save').onclick=()=>{
   try{
     localStorage.setItem(key,JSON.stringify([report,...read()]))
-    $('save').disabled=true;$('save').textContent='Saved ✓'
+    refreshCount();$('save').disabled=true;$('save').textContent='Saved ✓'
   }catch{note('Browser storage unavailable. Export JSON instead.')}
 }
 function garage(){
@@ -241,7 +269,9 @@ function garage(){
     const records=read()
     if(!records.length){
       const a=element('a','Identify a vehicle →');a.href='#identify'
-      out.append(element('p','No reports saved yet.'),a)
+      const empty=element('article','','empty')
+      empty.append(element('h2','Your first scan goes here'),element('p','Identify a car and choose Save to Garage to keep the results.'),a)
+      out.append(empty)
     }
     for(const r of records){
       const tile=element('article',''),body=element('div',''),row=element('div','','row')
@@ -260,4 +290,72 @@ function garage(){
     }
   }catch{out.textContent='Allow local storage to view saved reports.'}
 }
+
+function refreshCount(){
+  try{
+    const n=read().length
+    $('savedCount').textContent=n?n+' saved scan'+(n===1?'':'s'):'Revisit your saved scans'
+  }catch{}
+}
+const motionQuery=matchMedia('(prefers-reduced-motion: reduce)')
+const reduced=()=>$('motion').value==='off'||($('motion').value==='auto'&&motionQuery.matches)
+function preferences(){
+  document.body.classList.toggle('reduce',reduced())
+  if(reduced())$('visual').classList.remove('introPass')
+  $('visual').classList.toggle('unlabelled',!$('labelsOn').checked)
+  try{
+    localStorage.setItem('tv.motion',$('motion').value)
+    localStorage.setItem('tv.labels',String($('labelsOn').checked))
+  }catch{}
+}
+try{
+  $('motion').value=localStorage.getItem('tv.motion')||'auto'
+  $('labelsOn').checked=localStorage.getItem('tv.labels')!=='false'
+}catch{}
+$('motion').onchange=$('labelsOn').onchange=preferences
+motionQuery.addEventListener('change',preferences)
+$('prefs').onclick=()=>$('settings').showModal()
+preferences()
+
+// Compute an illustrative luminance edge view of the studio shot once, on demand.
+// The model evidence map uses its own canvas and server response.
+function contour(){
+  const c=$('edges'), x=c.getContext('2d'), w=c.width=1200, h=c.height=800
+  x.drawImage($('sample'),0,0,w,h)
+  const pixels=x.getImageData(0,0,w,h), buf=pixels.data, light=new Float32Array(w*h)
+  for(let j=0;j<light.length;j++)light[j]=.299*buf[j*4]+.587*buf[j*4+1]+.114*buf[j*4+2]
+  for(let i=0;i<light.length;i++){
+    const a=Math.abs(light[i+1]-light[i-1]),b=Math.abs(light[i+w]-light[i-w])
+    const v=Math.min(1,Math.hypot(a,b)/74)||0
+    const mesh=(i%w%36===0||Math.floor(i/w)%36===0)?18:0
+    const l=light[i]*.09+mesh
+    buf[i*4]=6+l+v*207;buf[i*4+1]=10+l+v*248;buf[i*4+2]=12+l+v*50
+  }
+  x.putImageData(pixels,0,0)
+}
+let drawn=false, timer
+function displayEdge(on){
+  if(on&&!drawn){
+    if(!$('sample').naturalWidth){note('The demo image is still loading.');return}
+    contour();drawn=true;note('')
+  }
+  $('photoView').setAttribute('aria-pressed',String(!on))
+  $('edgeView').setAttribute('aria-pressed',String(on))
+  $('visual').classList.remove('introPass')
+  $('visual').classList.toggle('edge',on)
+  $('visual').classList.add('switching')
+  clearTimeout(timer)
+  timer=setTimeout(()=>$('visual').classList.remove('switching'),1100)
+}
+$('edgeView').onclick=()=>displayEdge(true)
+$('photoView').onclick=()=>displayEdge(false)
 reset();route()
+
+// A single scanning pass introduces Edge view. Manual controls always take priority.
+$('sample').decode().then(()=>{
+  if(reduced()||drawn||photo||$('scanner').hidden)return
+  contour()
+  drawn=true
+  $('visual').classList.add('introPass')
+  setTimeout(()=>$('visual').classList.remove('introPass'),2600)
+}).catch(()=>{})

@@ -2,41 +2,70 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#111214"><title>TorqueVision • Identify a car</title>
+<meta name="theme-color" content="#08090b"><title>TorqueVision — Vehicle scanner</title>
+<link rel="icon" href="/static/mark.svg"><link rel="preload" href="/static/fonts/display.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/style.css">
 <script defer src="/static/app.js"></script>
 </head>
 <body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="scan" viewBox="0 0 24 24"><path d="M3 9V5q0-2 2-2h4m6 0h4q2 0 2 2v4M3 15v4q0 2 2 2h4m6 0h4q2 0 2-2v-4M2 12h20"/></symbol>
+<symbol id="flask" viewBox="0 0 24 24"><path d="M8 3h8m-6 0v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8"/></symbol>
+<symbol id="gridIcon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+<symbol id="house" viewBox="0 0 24 24"><path d="M2 21V7l10-5 10 5v14H2zm4 0V10h12v11M6 14h12M6 18h12"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><path d="M4 6h10m4 0h2M4 17h2m4 0h10"/><circle cx="16" cy="6" r="2.5"/><circle cx="8" cy="17" r="2.5"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8 12l3 3 5-6"/></symbol>
+</svg>
 <header><div class="wrap bar">
-<a class="brand" href="#identify"><svg viewBox="0 0 50 34" width="44" aria-hidden="true"><path fill="currentColor" d="M6 2h31l-4 8H22L11 32H2l11-22H2zm33 0h10L30 32H16l9-18h8l-5 10z"/></svg>TorqueVision</a>
-<nav><a href="#identify">Identify</a><a href="#lab">Badge lab</a><a href="#catalog">Catalogue</a><a href="#garage">Garage</a></nav>
-<span class="device" id="device">Connecting</span></div></header>
-<main class="wrap">
+<a class="brand" href="#identify" aria-label="TorqueVision home"><img width="46" height="34" src="/static/mark.svg" alt="">Torque<span>Vision</span></a>
+<nav aria-label="Primary">
+<a href="#identify"><svg><use href="#scan"/></svg>Identify</a>
+<a href="#lab"><svg><use href="#flask"/></svg>Badge Lab</a>
+<a href="#catalog"><svg><use href="#gridIcon"/></svg>Catalogue</a>
+<a href="#garage"><svg><use href="#house"/></svg>Garage</a>
+</nav>
+<div class="system"><span class="device" id="device">Connecting</span><button id="prefs" title="Display settings" aria-label="Display settings" aria-haspopup="dialog"><svg><use href="#gear"/></svg></button></div>
+</div></header>
+<main>
 <section id="scanner">
-<div class="intro"><div><small id="eyebrow">01 &nbsp; / &nbsp; Vehicle identification</small><h1 id="title">What car is that<span>?</span></h1></div>
-<p id="lead">Pick a photo of one car. Get three possible matches and explore which details influenced the result.</p></div>
-<div class="grid">
-<div>
-<div id="stage">
-<img id="sample" src="/static/r8.webp" alt="AI-generated orange sports coupe in a dark studio">
-<canvas hidden aria-label="Selected car. Drag to cover a region in Badge lab."></canvas>
-<div class="frame"></div><div class="info" id="info">Demo image · AI generated</div>
-<button class="overlay" id="change" hidden>Change photo</button>
+<div class="hero" id="hero">
+<div class="visual" id="visual">
+<img id="sample" src="/static/apex.webp" alt="Chartreuse sports coupe in a dark studio" fetchpriority="high">
+<canvas id="edges" aria-hidden="true"></canvas>
+<div class="screen" aria-hidden="true"><div class="beam"></div></div>
+<svg aria-hidden="true" class="hud" viewBox="0 0 750 500">
+<path class="corners" d="M16 154v-27h27 M702 127h27v27 M16 370v27h27 M702 397h27v-27"/>
+<g class="trace"><path d="M372 245L286 159V91h-83"/><circle cx="372" cy="245" r="5"/><circle class="pulse" cx="372" cy="245" r="13"/>
+<path d="M621 245L675 191V90h-88"/><circle cx="621" cy="245" r="5"/><circle class="pulse" cx="621" cy="245" r="13"/></g>
+<text x="203" y="82">HEADLIGHT</text><text x="587" y="81">SIDE INTAKE</text>
+</svg>
+<div class="views"><button id="photoView" aria-pressed="true">Photo</button><button id="edgeView" aria-pressed="false">Edge view</button></div>
 </div>
+<div class="wrap intro"><div id="upload">
+<small id="eyebrow">AI-powered recognition</small>
+<h1 id="title">Vehicle<br><span>Scanner</span></h1>
+<p id="lead">Identify a car from a single photo. Compare the top three matches and see what influenced the AI.</p>
+<div class="cta">
+<button id="choose" class="primary"><svg viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M3 14v5q0 2 2 2h14q2 0 2-2v-5"/></svg>Upload photo</button>
+<button id="demo"><svg viewBox="0 0 24 24"><path d="M6 4v16l13-8z" fill="currentColor"/></svg>Try demo</button>
+</div>
+<div class="micro">or drop a photo here <i></i> JPG, PNG, WebP up to 12 MB</div>
+</div></div></div>
+<div id="work" class="wrap" hidden>
+<div class="workTitle"><button id="back">← Start over</button><small id="mode">Vehicle identification</small></div>
+<div class="grid"><div>
+<div id="stage"><canvas id="image" hidden aria-label="Selected car. Drag to cover a region in Badge Lab."></canvas><div class="info" id="info"></div>
+<button class="overlay" id="change" hidden>Change photo</button></div>
 <button id="crop" hidden>Crop photo</button>
 <div id="tools" hidden><div class="row"><span id="count"></span><button id="undo">Undo mask</button><button id="clear">Clear all</button></div>
 <p>Drag over a badge or lettering to hide it, then compare the predictions.</p></div>
 <div id="maptools" hidden><div class="row"><b>Score drop</b><div class="scale"></div><span id="peak"></span><button id="hideMap">Hide map</button></div><p>Orange tiles show where covering the image lowered the original winner’s score. A tile may include background or multiple features.</p></div>
 </div>
 <aside>
-<div id="upload"><small>Photo input</small><h2>Identify a vehicle</h2>
-<button id="choose" class="drop"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 16V3m-5 5 5-5 5 5M3 14v5q0 2 2 2h14q2 0 2-2v-5"/></svg><strong>Choose a photo</strong><span>or drop one here</span></button>
-<p class="micro">JPG, PNG or WebP &nbsp; · &nbsp; Up to 12 MB</p>
-<button class="primary" id="demo">Try the demo car <span>→</span></button>
-</div>
 <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
 <div id="analysis" hidden>
-<small id="mode">Vehicle identification</small>
+
 <div id="results"></div>
 <button class="primary" id="run">Identify car →</button>
 <div id="actions" hidden>
@@ -45,12 +74,25 @@
 <div class="row"><button id="save">Save to Garage</button><button id="export">Export JSON</button></div>
 </div>
 </div>
+</aside></div></div>
 <div id="notice" role="status" aria-live="polite"></div>
-</aside></div>
-<div class="footnote"><a href="/static/results.html" target="_blank" rel="noopener">Explore benchmark results ↗</a><a href="#catalog" id="coverage">View supported vehicles →</a></div>
-</section>
-<section hidden id="catalog"><small>Model coverage</small><h1>Vehicle catalogue</h1><p>The model always picks from these labels. Check coverage before relying on a match, especially for newer cars and Indian models.</p><input type="search" id="search" placeholder="Search by make, model or year" aria-label="Search vehicles"><p id="total"></p><div class="cards" id="models"></div></section>
-<section hidden id="garage"><small>Saved results</small><h1>Your garage</h1><p>Reports live in this browser on this device. Photos are never saved here.</p><div class="cards" id="reports"></div></section>
+<div class="wrap explore">
+<div class="strip"><h2>Explore</h2><div></div><a href="/static/results.html" target="_blank" rel="noopener">Benchmark results <svg><use href="#arrow"/></svg></a></div>
+<div class="tiles">
+<a href="#lab"><svg><use href="#flask"/></svg><div><h3>Badge Lab<svg><use href="#arrow"/></svg></h3><p>Hide a badge. Test the AI.</p></div></a>
+<a href="#catalog"><svg><use href="#gridIcon"/></svg><div><h3>Catalogue<svg><use href="#arrow"/></svg></h3><p id="coverage">Browse supported cars</p></div></a>
+<a href="#garage"><svg><use href="#house"/></svg><div><h3>My Garage<svg><use href="#arrow"/></svg></h3><p id="savedCount">Revisit your saved scans</p></div></a>
+</div>
+</div></section>
+<section hidden class="wrap sub" id="catalog"><small>Model coverage</small><h1>Vehicle <span>catalogue</span></h1><p>Search the labels the AI knows. A car outside this list can still get a high score.</p>
+<div class="filters"><input type="search" id="search" placeholder="Search by make, model or year" aria-label="Search vehicles"><select id="make" aria-label="Manufacturer"><option value="">All makes</option></select><span id="total"></span></div>
+<div class="cards" id="models"></div></section>
+<section hidden class="wrap sub" id="garage"><small>Saved reports</small><h1>My <span>garage</span></h1><p>Your reports stay in this browser. Your photos aren’t stored.</p><div class="cards" id="reports"></div></section>
 </main>
-<footer class="wrap"><em>Intelligence in every curve</em><span>Photos stay on your machine.</span><span>TorqueVision &nbsp; / &nbsp; 0.2</span></footer>
+<footer class="wrap"><em>Intelligence in every curve</em><span><svg><use href="#shield"/></svg>Photos stay on your device</span></footer>
+<dialog id="settings"><form method="dialog"><button aria-label="Close settings">×</button></form>
+<small>Preferences</small><h2>Display settings</h2>
+<label>Animations <select id="motion"><option value="auto">System</option><option value="off">Reduced</option><option value="on">Full</option></select></label>
+<label>Feature labels <input id="labelsOn" type="checkbox" checked></label>
+<p>Feature labels on the demo car illustrate its design. Use the evidence map on a scan for model-specific results.</p></dialog>
 </body></html>
