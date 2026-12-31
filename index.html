@@ -53,19 +53,37 @@
 <div class="micro">or drop a photo here <i></i> JPG, PNG, WebP up to 12 MB</div>
 </div></div></div>
 <div id="work" class="wrap" hidden>
+<div id="bench" hidden>
+<div><small>Occlusion experiment</small><h1>Badge <span>Lab</span></h1></div>
+<button id="labUpload"><svg viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M3 14v5q0 2 2 2h14q2 0 2-2v-5"/></svg>Upload photo</button>
+</div>
 <div class="workTitle"><button id="back">← Start over</button><small id="mode">Vehicle identification</small></div>
 <div class="grid"><div>
-<div id="stage"><canvas id="image" hidden aria-label="Selected car. Drag to cover a region in Badge Lab."></canvas><div class="info" id="info"></div>
+<div id="stage"><div id="frame"><canvas id="image" hidden aria-label="Selected car. Drag to cover a region in Badge Lab."></canvas>
+<div id="wipe" hidden>
+<span>Original</span><span>Masked</span>
+<div id="seam"><svg viewBox="0 0 24 24"><path d="M9 8l-4 4 4 4m6-8 4 4-4 4"/></svg></div>
+<input type="range" aria-label="Reveal original photo" min="0" max="100" value="32" id="reveal">
+</div></div><div class="info" id="info"></div>
 <button class="overlay" id="change" hidden>Change photo</button></div>
 <button id="crop" hidden>Crop photo</button>
 <div id="tools" hidden><div class="row"><span id="count"></span><button id="undo">Undo mask</button><button id="clear">Clear all</button></div>
-<p>Drag over a badge or lettering to hide it, then compare the predictions.</p></div>
+<p>Move the divider to preview the mask. Drag on the photo to cover another detail.</p></div>
 <div id="maptools" hidden><div class="row"><b>Score drop</b><div class="scale"></div><span id="peak"></span><button id="hideMap">Hide map</button></div><p>Orange tiles show where covering the image lowered the original winner’s score. A tile may include background or multiple features.</p></div>
 </div>
 <aside>
 <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
 <div id="analysis" hidden>
 
+<div id="targets" hidden>
+<small>Test region</small>
+<div id="presets">
+<button id="badge"><canvas></canvas>Badge</button>
+<button id="light"><canvas></canvas>Headlight</button>
+<button id="control"><canvas></canvas>Bodywork</button>
+</div>
+<button id="restoreDemo">Load lab demo</button>
+</div>
 <div id="results"></div>
 <button class="primary" id="run">Identify car →</button>
 <div id="actions" hidden>

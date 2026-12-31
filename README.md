@@ -9,6 +9,12 @@ How much does a badge matter when identifying a car? TorqueVision runs the same 
 
 Switch between **Photo** and **Edge view** for a contour sweep of the studio car. Edge view uses local image gradients. The headlight and intake labels are illustrative. For an explanation based on the classifier, run a scan and select **Show evidence map**.
 
+### Badge Lab
+
+Open **Badge Lab** directly to try the synthetic Mercedes-Benz SLS AMG. Choose **Badge**, **Headlight** or **Bodywork** to replace the current mask with an equal-sized test region. The badge preset covers the grille star only. The hood emblem stays visible. Drag the divider or use its arrow keys to preview the change. **Compare both views** always evaluates the complete mask, regardless of divider position.
+
+Upload a photo or bring a scan from Identify to draw your own regions. Save each comparison to Garage before changing the mask. A change of −8 pp means the original winner lost eight percentage points. The experiment tests sensitivity to pixels within a rectangle, which can include nearby features.
+
 Use the sliders icon to reduce animation or hide the feature labels. The default follows your system motion preference. The dashboard bundles its images and fonts for offline use. The Barlow and Manrope font licences are in [static/fonts](static/fonts/).
 
 ## Checkpoint 2 — recognition results

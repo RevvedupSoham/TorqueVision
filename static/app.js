@@ -36,20 +36,71 @@ fetch('/labels').then(r=>r.json()).then(data=>{
   renderCatalog()
 }).catch(()=>{$('device').textContent='Offline';note('Start the local server and reload the page.')})
 
+let specimen=false
+// Equal-area regions for the bundled frontal view only.
+const regions={badge:[.425,.457],light:[.03,.30],control:[.296,.207]}
+function region(name){
+  const [x,y]=regions[name]
+  return [x,y,x+.15,y+.225]
+}
+function preview(value){
+  $('reveal').value=value
+  $('wipe').firstElementChild.hidden=value<24
+  $('wipe').children[1].hidden=value>76
+  $('wipe').style.setProperty('--split',value+'%')
+  paint()
+}
+$('reveal').oninput=e=>preview(e.target.value)
+for(const name of Object.keys(regions)){
+  $(name).onclick=()=>{
+    boxes=[region(name)]
+    reset()
+  }
+}
+function setupLab(){
+  $('bench').hidden=!lab
+  $('targets').hidden=!lab
+  $('presets').hidden=!specimen
+  $('restoreDemo').hidden=specimen
+  $('wipe').hidden=!lab||!boxes.length
+  if(!lab||!photo)return
+  if(specimen)for(const name of Object.keys(regions)){
+    const [x,y,u,v]=region(name)
+    const thumb=$(name).querySelector('canvas')
+    thumb.width=thumb.height=128
+    thumb.getContext('2d').drawImage(image,x*image.width,y*image.height,(u-x)*image.width,(v-y)*image.height,0,0,128,128)
+    $(name).setAttribute('aria-pressed',String(boxes.length===1&&String(boxes[0])===String(region(name))))
+  }
+  preview(specimen&&boxes.length===1&&String(boxes[0])===String(region('badge'))?32:0)
+}
 function paint(extra){
   if(!image)return
   ctx.drawImage(image,0,0,canvas.width,canvas.height)
   const w=canvas.width,h=canvas.height
+  ctx.save()
+  if(lab&&!extra){
+    ctx.beginPath()
+    ctx.rect(w*Number($('reveal').value)/100,0,w,h)
+    ctx.clip()
+  }
   for(const [x,y,u,v] of extra?[...boxes,extra]:boxes){
     ctx.fillStyle=cropping?'#ff742e44':'#12161c'
     ctx.fillRect(x*w,y*h,(u-x)*w,(v-y)*h)
+    if(lab){
+      ctx.strokeStyle='#51f5e0'
+      ctx.lineWidth=Math.max(w/480,1)
+      ctx.setLineDash([w/100,w/200])
+      ctx.strokeRect(x*w,y*h,(u-x)*w,(v-y)*h)
+    }
     if(cropping){ctx.strokeStyle='#ff742e';ctx.lineWidth=Math.max(w/400,1);ctx.strokeRect(x*w,y*h,(u-x)*w,(v-y)*h)}
   }
+  ctx.restore()
 }
 function reset(){
   seq++;lock(false);start=null;report=evidence=null
-  $('hero').hidden=!!photo
-  $('work').hidden=!photo
+  $('hero').hidden=lab||!!photo
+  $('work').hidden=!lab&&!photo
+  setupLab()
   if(!photo) refreshCount()
   $('stage').classList.toggle('lab',lab||cropping)
   $('tools').hidden=!lab||!photo
@@ -59,12 +110,12 @@ function reset(){
   $('upload').hidden=!!photo
   $('maptools').hidden=$('actions').hidden=true
   $('info').textContent=photo?((demo?'AI demo':'Your photo')+' · '+canvas.width+' × '+canvas.height):'Demo image · AI generated'
-  $('mode').textContent=lab?'Badge lab':'Vehicle identification'
-  $('results').replaceChildren(element('h2',lab?'Cover a badge':cropping?'Frame the car':'Ready to scan'))
-  $('results').append(element('p',lab?'Draw over a detail on the photo. See how the original winner responds.':cropping?'Drag a rectangle around one car. Release to crop.':'For the best result, frame one car and keep its outline visible.'))
+  $('mode').textContent='Vehicle identification'
+  $('results').replaceChildren(element('h2',lab?(boxes.length?'Will the top pick change?':'Draw a mask'):cropping?'Frame the car':'Ready to scan'))
+  $('results').append(element('p',lab?(boxes.length?'Run the classifier on the original and fully masked photos. The divider only changes your preview.':'Drag over a badge or detail on the photo to hide it.'):cropping?'Drag a rectangle around one car. Release to crop.':'For the best result, frame one car and keep its outline visible.'))
   $('run').hidden=cropping
   $('run').disabled=lab&&!boxes.length
-  $('run').textContent=lab?'Compare both views →':'Identify car →'
+  $('run').textContent=lab?'Compare both views':'Identify car →'
   $('crop').hidden=lab||!photo
   $('crop').textContent=cropping?'Cancel crop':cropped?'Restore full photo':'Crop photo'
   $('map').hidden=$('labLink').hidden=lab
@@ -82,11 +133,11 @@ function route(){
   if(page==='garage')garage()
   if(page==='identify'||page==='lab')refreshCount()
   if(!$('scanner').hidden&&lab!==(page==='lab')){
-    lab=page==='lab';boxes=[];cropping=false;reset()
+    lab=page==='lab';boxes=[];cropping=false
+    if(!lab&&specimen)fresh()
+    else reset()
+    if(lab&&!photo)labDemo()
   }
-  $('title').innerHTML=lab?'Badge<br><span>Lab</span>':'Vehicle<br><span>Scanner</span>'
-  $('eyebrow').textContent=lab?'Visual comparison':'AI-powered recognition'
-  $('lead').textContent=lab?'Cover a badge or detail and compare the AI’s predictions before and after.':'Identify a car from a single photo. Compare the top three matches and see what influenced the AI.'
   document.title='TorqueVision • '+document.querySelector('nav .active').textContent
   window.scrollTo(0,0)
 }
@@ -97,14 +148,14 @@ function transition(update){
 window.onhashchange=()=>transition(route)
 function fresh(){
   seq++
-  photo=image=original=null;boxes=[];cropping=cropped=false
+  specimen=false;photo=image=original=null;boxes=[];cropping=cropped=false
   canvas.width=canvas.height=1
   reset();window.scrollTo(0,0)
 }
 $('back').onclick=()=>transition(fresh)
 document.querySelector('.brand').onclick=()=>{if(photo)fresh()}
 $('labLink').onclick=()=>location.hash='lab'
-$('choose').onclick=$('change').onclick=()=>$('file').click()
+$('labUpload').onclick=$('choose').onclick=$('change').onclick=()=>$('file').click()
 $('file').onchange=e=>{load(e.target.files[0]);e.target.value=''}
 $('demo').onclick=async()=>{
   try{await load(await (await fetch('/static/apex.webp')).blob(),true)}
@@ -117,7 +168,17 @@ for(const type of ['dragover','drop','dragleave']){
     if(type==='drop'&&!$('scanner').hidden)load(e.dataTransfer.files[0])
   })
 }
-async function load(file,isDemo=false,isCrop=false){
+async function labDemo(){
+  const id=++seq
+  try{
+    const res=await fetch('/static/sls.webp')
+    if(!res.ok)throw Error()
+    const blob=await res.blob()
+    if(seq===id&&lab)await load(blob,true,false,true)
+  }catch{if(id===seq)note('Cannot open the demo. Upload your own photo.')}
+}
+$('restoreDemo').onclick=labDemo
+async function load(file,isDemo=false,isCrop=false,isSpecimen=false){
   if(busy){note('Please wait for the current analysis to finish.');return}
   if(!file){note('Could not load this image. Try a smaller photo.');return}
   if(!['image/webp','image/jpeg','image/png'].includes(file.type)||file.size>12000000){
@@ -128,7 +189,8 @@ async function load(file,isDemo=false,isCrop=false){
     next.src=url;await next.decode()
     if(id!==seq)return
     if(next.width*next.height>25000000)throw Error()
-    demo=isDemo;photo=file;image=next;boxes=[];cropping=false;cropped=isCrop
+    specimen=isSpecimen;demo=isDemo;photo=file;image=next;boxes=[];cropping=false;cropped=isCrop
+    if(specimen)boxes=[region("badge")]
     if(!isCrop)original=file
     canvas.width=image.width;canvas.height=image.height
     reset()
@@ -148,6 +210,7 @@ function rectangle(e){
 canvas.onpointerdown=e=>{
   if(!e.isPrimary||busy||(!lab&&!cropping))return
   if(boxes.length>=12){note('Undo or clear a mask before adding another.');return}
+  if(lab&&boxes.length)preview(0)
   start=point(e);canvas.setPointerCapture(e.pointerId)
 }
 canvas.onpointermove=e=>{if(start&&e.isPrimary)paint(rectangle(e))}
@@ -195,13 +258,13 @@ function renderReport(out,r){
     out.append(element('p',(same?'Same':'Different')+' winner. The original winner’s score changed by '+(change>0?'+':'')+change.toFixed(2)+' percentage points.','delta'))
   }
   out.append(element('p','Scores rank supported labels only. Cars outside the catalogue can still score highly.'))
-  if(r.demo)out.append(element('p',r.demoAsset==='apex'?'Synthetic demo inspired by a Lamborghini Aventador. Results are live predictions.':'Synthetic Audi R8 demo from a previous version.'))
+  if(r.demo)out.append(element('p',r.demoAsset==='sls'?'Synthetic Mercedes-Benz SLS AMG demo.':r.demoAsset==='apex'?'Synthetic demo inspired by a Lamborghini Aventador. Results are live predictions.':'Synthetic Audi R8 demo from a previous version.'))
 }
 function lock(value){
   busy=value
   $('stage').classList.toggle('processing',value)
   $('analysis').setAttribute('aria-busy',String(value))
-  for(const name of ['run','map','crop','change','undo','clear'])$(name).disabled=value
+  for(const name of ['badge','light','control','labUpload','restoreDemo','run','map','crop','change','undo','clear'])$(name).disabled=value
 }
 async function request(url){
   const res=await fetch(url,{method:'POST',body:photo})
@@ -218,8 +281,16 @@ async function scan(){
   try{
     const views=await request('/compare?boxes='+encodeURIComponent(boxes.join(';')))
     if(seq!==id)return
-    report={date:new Date().toISOString(),demo,demoAsset:demo?'apex':undefined,cropped,boxes:boxes.slice(),views}
+    report={date:new Date().toISOString(),demo,demoAsset:specimen?'sls':demo?'apex':undefined,cropped,boxes:boxes.slice(),views}
     renderReport($('results'),report)
+    if(lab){
+      const [a,b]=views
+      const delta=(b.original_leader_score-a.original_leader_score)*100
+      const verdict=element('div','','verdict')
+      verdict.append(element('small',a.top[0][0]===b.top[0][0]?'Same top pick':'Top pick changed'),element('strong',(delta>0?'+':'')+delta.toFixed(2)+' pp'),element('p','Change in the original winner’s score'))
+      $('results').prepend(verdict)
+      if(matchMedia('(max-width:760px)').matches)$('results').scrollIntoView()
+    }
     if(!reduced())$('results').animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],{duration:450,easing:'ease-out'})
     $('actions').hidden=false;$('run').hidden=true;note('')
   }catch(e){if(seq===id)note(e.message+' Check the server and try again.')}

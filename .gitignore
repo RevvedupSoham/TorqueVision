@@ -16,3 +16,4 @@ results/
 !static/garage.webp
 !static/lab.webp
 /generated_images/
+!static/sls.webp
